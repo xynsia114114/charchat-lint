@@ -1,0 +1,10 @@
+{
+  "name": "charchat-lint",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Character-chat prompt linter and SillyTavern card converter",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}
