@@ -1,6 +1,6 @@
 # 캐챗 린트 · charchat-lint
 
-**캐릭터챗 프롬프트 검사기 + SillyTavern 카드 변환기.**
+**캐릭터챗 프롬프트 검사기 + 로어북 호출 시뮬레이터.**
 바베챗 같은 캐릭터챗 플랫폼에 올릴 상세정보 · 로어북 · 페르소나를 붙여넣으면, 모델이 헷갈리거나 플랫폼 내부 프롬프트와 부딪히는 부분을 줄 단위로 짚어줍니다.
 
 👉 **바로 쓰기: https://xynsia114114.github.io/charchat-lint/**
@@ -27,11 +27,13 @@
 
 유저 메시지를 붙여넣으면 어떤 로어북이 켜지고, 동시 활성 한도(5개)에 밀려 **빠지는 로어북**이 무엇인지 보여줍니다. 핵심 설정이 밀려나지 않도록 순서를 정할 때 쓰세요.
 
-### SillyTavern 카드 변환
+### 내 작품 백업
 
-- **불러오기:** SillyTavern 캐릭터 카드(PNG 또는 JSON, V2 · V3)를 읽어 상세정보 · 시작 상황 · 로어북으로 나눕니다. 헤더는 `###` 부터 시작하도록 내리고, `<USER>` · `<BOT>` 은 `{{user}}` · `{{char}}` 로 바꿉니다.
-- **내보내기:** 작성한 내용을 SillyTavern V2 카드(JSON 또는 PNG)로 저장합니다. 불러온 PNG가 있으면 그 이미지를 그대로 쓰고, 없으면 이름이 적힌 기본 이미지를 만듭니다.
+- **ST 카드 JSON / PNG:** 작성한 내용을 SillyTavern V2 카드로 저장합니다. 내 작품을 로컬에 백업하거나 내 다른 환경에서 쓰는 용도입니다.
 - **바베챗 입력본 복사:** 칸별로 나눈 텍스트를 클립보드에 복사합니다.
+- **저장 / 열기:** 작업 중인 내용을 JSON 파일로 저장하고 다시 엽니다.
+
+다른 사람의 카드를 불러오는 기능은 일부러 넣지 않았습니다. 남의 작품을 허락 없이 옮기는 데 쓰일 수 있기 때문입니다.
 
 ## 규칙의 출처
 
@@ -43,7 +45,7 @@
 의존성이 없는 정적 페이지입니다. `index.html` 을 브라우저로 열면 바로 동작합니다.
 
 ```
-core.js          검사 규칙 · 시뮬레이터 · 카드 변환 · PNG 텍스트 청크 (브라우저와 Node 공용)
+core.js          검사 규칙 · 시뮬레이터 · 카드 내보내기 · PNG 텍스트 청크 (브라우저와 Node 공용)
 index.html       화면
 test/            node:test 단위 테스트
 ```
@@ -56,6 +58,6 @@ npm test        # 또는 node --test test/*.test.js
 
 ## English
 
-**charchat-lint** is a zero-install, client-side linter for character-chat prompts (character detail, lorebook entries, persona) written for Korean platforms such as BabeChat, plus a converter to and from SillyTavern character cards (PNG/JSON, V2/V3).
-It flags header levels that break the platform's internal prompt structure, malformed `{{char}}`/`{{user}}` macros, length instructions that fight the system prompt, emotionally loaded counter variables that models tend to "narrate" instead of count, noisy lorebook keywords, and lorebooks that get pushed out by the 5-active-entry limit — with a simulator that shows which entries fire for a given message.
+**charchat-lint** is a zero-install, client-side linter for character-chat prompts (character detail, lorebook entries, persona) written for Korean platforms such as BabeChat, plus a lorebook activation simulator and export of your own work as a SillyTavern V2 card. Importing other people's cards is deliberately left out.
+It flags header levels that break the platform's internal prompt structure, malformed `{{char}}`/`{{user}}` macros, length instructions that fight the system prompt, emotionally loaded counter variables that models tend to "narrate" instead of count, noisy lorebook keywords, and lorebooks that get pushed out by the 5-active-entry limit — and shows which entries fire for a given message.
 Unofficial; not affiliated with BabeChat. MIT licensed.

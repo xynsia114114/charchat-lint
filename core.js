@@ -1,4 +1,4 @@
-/* 캐챗 린트 — core logic (lint rules, lorebook simulator, SillyTavern card conversion, PNG text chunks).
+/* 캐챗 린트 — core logic (lint rules, lorebook simulator, export of your own work as a SillyTavern card).
  * Runs in the browser (window.CharchatCore) and in Node (module.exports) for tests.
  * MIT License. */
 (function (root, factory) {
@@ -266,64 +266,7 @@
     };
   }
 
-  /* ---------- header demotion (for imports) ---------- */
-
-  function demoteHeaders(text, minLevel) {
-    const ls = lines(text);
-    let min = 7;
-    ls.forEach((ln) => { const h = headerLevel(ln); if (h && h.spaced) min = Math.min(min, h.level); });
-    if (min === 7 || min >= minLevel) return text;
-    const shift = minLevel - min;
-    return ls.map((ln) => {
-      const h = headerLevel(ln);
-      if (!h || !h.spaced) return ln;
-      return '#'.repeat(Math.min(6, h.level + shift)) + ' ' + h.title;
-    }).join('\n');
-  }
-
-  function fixMacros(text) {
-    return String(text || '')
-      .replace(/<\s*(USER|user)\s*>/g, '{{user}}')
-      .replace(/<\s*(BOT|bot)\s*>/g, '{{char}}')
-      .replace(/\{\{\s*user\s*\}\}/gi, '{{user}}')
-      .replace(/\{\{\s*char\s*\}\}/gi, '{{char}}');
-  }
-
-  /* ---------- SillyTavern card <-> project ---------- */
-
-  function cardToProject(card) {
-    const d = (card && card.data) ? card.data : (card || {});
-    const parts = [];
-    const sec = (title, body) => {
-      body = fixMacros(body).trim();
-      if (body) parts.push('### ' + title + '\n' + demoteHeaders(body, 4));
-    };
-    sec('캐릭터 정보', d.description);
-    sec('성격', d.personality);
-    sec('상황', d.scenario);
-    if (d.system_prompt) sec('출력 지시', d.system_prompt);
-    if (d.mes_example) {
-      const ex = fixMacros(d.mes_example).replace(/<START>/gi, '').trim();
-      if (ex) parts.push('### 대화 예시\n' + ex);
-    }
-    const book = d.character_book || {};
-    const entries = (book.entries || []).slice();
-    entries.sort((a, b) => (b.priority || 0) - (a.priority || 0) || (a.insertion_order || 0) - (b.insertion_order || 0));
-    const lorebooks = entries.map((e) => {
-      const title = e.name || e.comment || (e.keys && e.keys[0]) || '';
-      let content = demoteHeaders(fixMacros(e.content || ''), 3).trim();
-      if (title && !/^#{3,}\s/.test(content)) content = '### ' + title + '\n' + content;
-      const keys = (e.keys || []).concat(e.secondary_keys || []).map(String);
-      return { title, keywords: e.constant ? (keys.length ? keys : ['.']) : keys, content, disabled: e.enabled === false };
-    });
-    return {
-      name: d.name || '',
-      detail: parts.join('\n\n'),
-      start: fixMacros(d.first_mes || ''),
-      persona: '',
-      lorebooks
-    };
-  }
+  /* ---------- project -> SillyTavern card (export only) ---------- */
 
   function projectToCard(project) {
     const p = normalizeProject(project);
@@ -377,12 +320,6 @@
     for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
     return btoa(bin);
   }
-  function b64ToUtf8(b64) {
-    const bin = atob(b64.trim());
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    return new TextDecoder().decode(bytes);
-  }
 
   /* ---------- PNG tEXt chunks ---------- */
 
@@ -416,23 +353,6 @@
       if (type === 'IEND') break;
     }
     return chunks;
-  }
-
-  function readCardFromPng(buf) {
-    const texts = {};
-    readPngChunks(buf).forEach((c) => {
-      if (c.type !== 'tEXt') return;
-      const z = c.data.indexOf(0);
-      if (z < 0) return;
-      const key = String.fromCharCode.apply(null, c.data.subarray(0, z));
-      let val = '';
-      const rest = c.data.subarray(z + 1);
-      for (let i = 0; i < rest.length; i++) val += String.fromCharCode(rest[i]);
-      texts[key] = val;
-    });
-    const raw = texts.ccv3 || texts.chara;
-    if (!raw) throw new Error('이 PNG에는 캐릭터 카드 정보(chara / ccv3)가 없습니다.');
-    return JSON.parse(b64ToUtf8(raw));
   }
 
   function writeCardToPng(buf, card) {
@@ -483,8 +403,8 @@
 
   return {
     LOREBOOK_ACTIVE_LIMIT, LOREBOOK_CHAR_LIMIT, COMMON_WORDS, MEANINGFUL_VARS,
-    lint, simulate, normalizeProject, demoteHeaders, fixMacros,
-    cardToProject, projectToCard, readCardFromPng, writeCardToPng, readPngChunks, crc32,
-    utf8ToB64, b64ToUtf8, toPasteText
+    lint, simulate, normalizeProject,
+    projectToCard, writeCardToPng, readPngChunks, crc32,
+    utf8ToB64, toPasteText
   };
 });

@@ -56,22 +56,11 @@ test('simulator keeps top five in list order', () => {
   assert.deepStrictEqual(r.dropped.map((d) => d.title), ['대표와의 계약']);
 });
 
-test('header demotion and macro fixing on import', () => {
-  const card = {
-    spec: 'chara_card_v2',
-    data: {
-      name: 'Rin', description: '# About\n<BOT> likes <USER>.', personality: 'calm', scenario: '', first_mes: 'Hi {{ user }}',
-      mes_example: '<START>\n{{char}}: hello',
-      character_book: { entries: [{ keys: ['shrine'], content: '## Shrine\nold place', insertion_order: 0, name: 'Shrine', enabled: true }] }
-    }
-  };
-  const p = C.cardToProject(card);
-  assert.match(p.detail, /^### 캐릭터 정보\n#### About\n\{\{char\}\} likes \{\{user\}\}\./);
-  assert.strictEqual(p.start, 'Hi {{user}}');
-  assert.match(p.lorebooks[0].content, /^### Shrine/);
-  const back = C.projectToCard(p);
-  assert.strictEqual(back.spec, 'chara_card_v2');
-  assert.strictEqual(back.data.character_book.entries[0].keys[0], 'shrine');
+test('export: project becomes a SillyTavern V2 card', () => {
+  const card = C.projectToCard({ name: 'Rin', detail: '### 정보\n- a', start: 'Hi {{user}}', lorebooks: [{ title: 'Shrine', keywords: ['shrine'], content: '### Shrine' }, { title: 'always', keywords: ['.'], content: 'x' }] });
+  assert.strictEqual(card.spec, 'chara_card_v2');
+  assert.strictEqual(card.data.first_mes, 'Hi {{user}}');
+  assert.deepStrictEqual(card.data.character_book.entries.map((e) => [e.keys[0], e.constant]), [['shrine', false], ['.', true]]);
 });
 
 function tinyPng() {
@@ -87,12 +76,18 @@ function tinyPng() {
   return new Uint8Array(Buffer.concat([sig, chunk('IHDR', ihdr), chunk('IDAT', idat), chunk('IEND', Buffer.alloc(0))]));
 }
 
-test('PNG card round trip with Korean text, replacing an existing card', () => {
+function readCard(png) {
+  const c = C.readPngChunks(png).find((x) => x.type === 'tEXt');
+  const s = Buffer.from(c.data).toString('latin1');
+  return JSON.parse(Buffer.from(s.slice(s.indexOf('\0') + 1), 'base64').toString('utf8'));
+}
+
+test('PNG export embeds the card (Korean text), replacing an earlier one', () => {
   const card1 = C.projectToCard({ name: '첫번째', detail: '### 정보\n- 하나' });
   const card2 = C.projectToCard({ name: '미미르', detail: '### 정보\n- 여우 산신령 ❤' });
   const png1 = C.writeCardToPng(tinyPng(), card1);
   const png2 = C.writeCardToPng(png1, card2);
-  const read = C.readCardFromPng(png2);
+  const read = readCard(png2);
   assert.strictEqual(read.data.name, '미미르');
   assert.match(read.data.description, /여우 산신령 ❤/);
   const textChunks = C.readPngChunks(png2).filter((c) => c.type === 'tEXt');

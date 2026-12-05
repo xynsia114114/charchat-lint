@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>캐챗 린트 — 캐릭터챗 프롬프트 검사기 · 카드 변환기</title>
-<meta name="description" content="바베챗 등 캐릭터챗 상세정보 · 로어북 · 페르소나를 검사하고, SillyTavern 캐릭터 카드와 서로 변환하는 도구. 모든 처리는 브라우저 안에서만 이루어집니다.">
+<title>캐챗 린트 — 캐릭터챗 프롬프트 검사기</title>
+<meta name="description" content="바베챗 등 캐릭터챗 상세정보 · 로어북 · 페르소나를 검사하는 도구. 내 작품을 SillyTavern 카드로 백업할 수도 있습니다. 모든 처리는 브라우저 안에서만 이루어집니다.">
 <style>
 :root{
   --bg:#FFFCF0;--panel:#F2F0E5;--line:#DAD8CE;--ink:#100F0F;--muted:#6F6E69;
@@ -74,14 +74,12 @@ footer a{color:inherit}
 </head>
 <body>
 <header>
-  <h1>캐챗 린트<small>프롬프트 검사기 · 카드 변환기</small></h1>
+  <h1>캐챗 린트<small>프롬프트 검사기 · 로어북 시뮬레이터</small></h1>
   <button id="btnExample" class="ghost">예시 넣기</button>
-  <label class="btn" for="fileCard">카드 불러오기 (PNG · JSON)</label>
-  <input type="file" id="fileCard" accept=".png,.json,application/json,image/png" class="hidden">
   <span class="spacer"></span>
   <button id="btnPaste">바베챗 입력본 복사</button>
-  <button id="btnJson">SillyTavern JSON</button>
-  <button id="btnPng" class="primary">SillyTavern PNG</button>
+  <button id="btnJson" title="내 작품을 SillyTavern 카드로 백업">ST 카드 JSON</button>
+  <button id="btnPng" title="내 작품을 SillyTavern 카드로 백업">ST 카드 PNG</button>
   <button id="btnSave" class="ghost">저장</button>
   <label class="btn ghost" for="fileProject">열기</label>
   <input type="file" id="fileProject" accept=".json,application/json" class="hidden">
@@ -150,7 +148,6 @@ const C = window.CharchatCore;
 const $ = (id) => document.getElementById(id);
 const STORE = 'charchat-lint:v1';
 let state = { name:'', detail:'', start:'', persona:'', lorebooks:[] };
-let lastPng = null; // bytes of an imported PNG, reused for PNG export
 
 /* ---------- storage ---------- */
 function save(){ try{ localStorage.setItem(STORE, JSON.stringify(state)); }catch(e){} }
@@ -263,7 +260,7 @@ function sim(){
   box.innerHTML=r.active.map(h=>row(h,true)).join('')+r.dropped.map(h=>row(h,false)).join('');
 }
 
-/* ---------- import / export ---------- */
+/* ---------- save / export ---------- */
 function download(name, data, type){
   const blob = data instanceof Blob ? data : new Blob([data],{type});
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click();
@@ -271,18 +268,6 @@ function download(name, data, type){
 }
 function safeName(){ return (state.name||'character').replace(/[\\/:*?"<>|]/g,'_'); }
 
-$('fileCard').addEventListener('change',async e=>{
-  const f=e.target.files[0]; e.target.value=''; if(!f) return;
-  try{
-    const buf=new Uint8Array(await f.arrayBuffer());
-    let card;
-    if(/\.png$/i.test(f.name)||f.type==='image/png'){ card=C.readCardFromPng(buf); lastPng=buf; }
-    else card=JSON.parse(new TextDecoder().decode(buf));
-    if(!confirmReplace()) return;
-    state=C.cardToProject(card); fillInputs(); changed(); showTab('basic');
-    toast('카드를 불러왔습니다. 로어북 순서를 확인하세요.');
-  }catch(err){ toast('불러오기 실패: '+err.message); }
-});
 $('fileProject').addEventListener('change',async e=>{
   const f=e.target.files[0]; e.target.value=''; if(!f) return;
   try{ const p=JSON.parse(await f.text()); if(!confirmReplace()) return; state=C.normalizeProject(p); fillInputs(); changed(); toast('불러왔습니다.'); }
@@ -301,7 +286,7 @@ $('btnPaste').addEventListener('click',async()=>{
 });
 $('btnPng').addEventListener('click',async()=>{
   try{
-    const base = lastPng || await blankPng();
+    const base = await blankPng();
     const out = C.writeCardToPng(base, C.projectToCard(state));
     download(safeName()+'.png', new Blob([out],{type:'image/png'}));
   }catch(err){ toast('PNG 만들기 실패: '+err.message); }
@@ -317,7 +302,7 @@ function blankPng(){
     c.toBlob(b=>b?b.arrayBuffer().then(a=>res(new Uint8Array(a))):rej(new Error('canvas')),'image/png');
   });
 }
-$('btnClear').addEventListener('click',()=>{ if(!window.confirm('모두 지울까요?')) return; state={name:'',detail:'',start:'',persona:'',lorebooks:[]}; lastPng=null; fillInputs(); changed(); });
+$('btnClear').addEventListener('click',()=>{ if(!window.confirm('모두 지울까요?')) return; state={name:'',detail:'',start:'',persona:'',lorebooks:[]}; fillInputs(); changed(); });
 
 /* ---------- example ---------- */
 $('btnExample').addEventListener('click',()=>{
